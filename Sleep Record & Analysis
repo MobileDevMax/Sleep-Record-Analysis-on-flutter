@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(SleepTrackerApp());
+
+class SleepTrackerApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Sleep Record & Analysis',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: HomePage(),
+    );
+  }
+}
+
+class SleepEntry {
+  final DateTime sleepTime;
+  final DateTime wakeUpTime;
+  final String notes;
+  final Duration sleepDuration;
+
+  SleepEntry({
+    required this.sleepTime,
+    required this.wakeUpTime,
+    required this.notes,
+  }) : sleepDuration = wakeUpTime.difference(sleepTime);
+}
+
+class HomePage extends StatefulWidget {
+  @override
+  _HomePageState createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  List<SleepEntry> beds = [];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Sleep Record & Analysis'),
+      ),
+      body: beds.isEmpty
+          ? Center(child: Text('No sleep data recorded yet.'))
+          : ListView.builder(
+              itemCount: beds.length,
+              itemBuilder: (context, index) {
+                final entry = beds[index];
+                return ListTile(
+                  title: Text(
+                      'Sleep: ${entry.sleepTime.hour}:${entry.sleepTime.minute.toString().padLeft(2, '0')} - Wake-up: ${entry.wakeUpTime.hour}:${entry.wakeUpTime.minute.toString().padLeft(2, '0')}'),
+                  subtitle: Text(
+                      'Duration: ${entry.sleepDuration.inHours}h ${entry.sleepDuration.inMinutes.remainder(60)}m\nNotes: ${entry.notes}'),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final newEntry = await Navigator.push<SleepEntry>(
+            context,
+            MaterialPageRoute(builder: (context) => RecordSleepPage()),
+          );
+          if (newEntry != null) {
+            setState(() {
+              beds.add(newEntry);
+            });
+          }
+        },
+        child: Icon(Icons.add),
+        tooltip: 'Add Sleep Record',
+      ),
+    );
+  }
+}
+
+class RecordSleepPage extends StatefulWidget {
+  @override
+  _RecordSleepPageState createState() => _RecordSleepPageState();
+}
+
+class _RecordSleepPageState extends State<RecordSleepPage> {
+  DateTime? sleepTime;
+  DateTime? wakeUpTime;
+  final notesController = TextEditingController();
+
+  Future<void> selectSleepTime() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().subtract(Duration(hours: 8)),
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (pickedDate != null) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: 22, minute: 0),
+      );
+      if (pickedTime != null) {
+        setState(() {
+          sleepTime = DateTime(pickedDate.year, pickedDate.month, pickedDate.day,
+              pickedTime.hour, pickedTime.minute);
+        });
+      }
+    }
+  }
+
+  Future<void> selectWakeUpTime() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: sleepTime ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(Duration(days: 1)),
+    );
+    if (pickedDate != null) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: 6, minute: 0),
+      );
+      if (pickedTime != null) {
+        setState(() {
+          wakeUpTime = DateTime(pickedDate.year, pickedDate.month,
+              pickedDate.day, pickedTime.hour, pickedTime.minute);
+        });
+      }
+    }
+  }
+
+  void saveEntry() {
+    if (sleepTime == null || wakeUpTime == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please select both sleep and wake-up times.')),
+      );
+      return;
+    }
+    if (wakeUpTime!.isBefore(sleepTime!)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Wake-up time cannot be before sleep time.')),
+      );
+      return;
+    }
+    final notes = notesController.text;
+    final newEntry = SleepEntry(
+      sleepTime: sleepTime!,
+      wakeUpTime: wakeUpTime!,
+      notes: notes,
+    );
+    Navigator.pop(context, newEntry);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Record Sleep Data'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            ElevatedButton(
+              onPressed: selectSleepTime,
+              child: Text(sleepTime == null
+                  ? 'Select Sleep Time'
+                  : 'Sleep Time: ${sleepTime!.hour}:${sleepTime!.minute.toString().padLeft(2, '0')}'),
+            ),
+            SizedBox(height: 10),
+            ElevatedButton(
+              onPressed: selectWakeUpTime,
+              child: Text(wakeUpTime == null
+                  ? 'Select Wake-up Time'
+                  : 'Wake-up Time: ${wakeUpTime!.hour}:${wakeUpTime!.minute.toString().padLeft(2, '0')}'),
+            ),
+            SizedBox(height: 10),
+            TextField(
+              controller: notesController,
+              decoration: InputDecoration(
+                labelText: 'Notes (optional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: saveEntry,
+              child: Text('Save Entry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
